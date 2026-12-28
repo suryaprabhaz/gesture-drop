@@ -6,16 +6,26 @@ async function main() {
     const historyList = document.getElementById("history-list");
     let lastHistoryFetch = 0;
 
+    let pending = false;
+    document.getElementById("receive").onclick = () => fetchData(false);
+    updateHistory();
     // Check camera permission
     try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: true });
         video.srcObject = stream;
     } catch (err) {
-        alert("⚠️ Please allow camera access to use gesture control.");
+        output.textContent = "Camera unavailable. Tap Receive latest instead.";
         return;
     }
 
-    const model = await handpose.load();
+    let model;
+    try {
+        model = await handpose.load();
+    } catch {
+        video.srcObject.getTracks().forEach(track => track.stop());
+        output.textContent = "Gesture model unavailable. Tap Receive latest.";
+        return;
+    }
     console.log("Handpose model loaded");
 
     // Throttling to prevent excessive requests
@@ -31,12 +41,17 @@ async function main() {
             const data = await res.json();
 
             if (historyList) {
-                historyList.innerHTML = data.history.map(item => `
-                    <li class="history-item">
-                        <span>${item.text}</span>
-                        <span class="history-time">${item.time}</span>
-                    </li>
-                `).join('');
+                historyList.replaceChildren(...data.history.map(item => {
+                    const row = document.createElement("li");
+                    row.className = "history-item";
+                    const label = document.createElement("span");
+                    label.textContent = item.text;
+                    const time = document.createElement("time");
+                    time.className = "history-time";
+                    time.textContent = item.time;
+                    row.append(label, time);
+                    return row;
+                }));
             }
             lastHistoryFetch = now;
         } catch (e) {
@@ -44,8 +59,7 @@ async function main() {
         }
     }
 
-    // Initial history fetch
-    updateHistory();
+
     setInterval(updateHistory, 10000); // Auto-update history every 10s
 
     async function detect() {
@@ -102,9 +116,11 @@ async function main() {
     }
 
     function fetchData(imageOnly) {
+        if (pending) return;
+        pending = true;
         output.classList.add("active");
-        fetch("/get")
-            .then(res => res.json())
+        fetch("/get", { cache: "no-store", signal: AbortSignal.timeout(10000) })
+            .then(res => { if (!res.ok) throw Error("Transfer failed"); return res.json(); })
             .then(data => {
                 if (imageOnly) {
                     output.innerText = "🖼️ Showing Image Only";
@@ -125,7 +141,7 @@ async function main() {
             .catch(err => {
                 console.error("Error fetching data:", err);
                 output.innerText = "Error connecting to server";
-            });
+            }).finally(() => { pending = false; });
 
         setTimeout(() => {
             output.classList.remove("active");

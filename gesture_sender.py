@@ -105,10 +105,12 @@ def send_text_to_server(text):
     try:
         res = requests.post(SERVER_URL, json={"text": text}, timeout=2)
         if res.status_code == 200:
-            print(f"\n[✅] SUCCESS: Sent to phone")
+            print(f"\n[✅] Clipboard accepted by local receiver")
             return True
-    except:
+    except requests.RequestException:
+        print("Receiver unavailable. Check the server window.")
         return False
+    print(f"Receiver returned status {res.status_code}")
     return False
 
 print("\n" + "="*50)
@@ -167,13 +169,13 @@ while True:
         SHOW_DEBUG_LINES = not SHOW_DEBUG_LINES
 
     if trigger_action:
-        current_time = time.time()
+        current_time = time.monotonic()
         if current_time - last_trigger_time > cooldown_seconds:
+            last_trigger_time = current_time
             print("[✊] Trigger detected!")
             text = pyperclip.paste()
             if text and text.strip():
                 if send_text_to_server(text):
-                    last_trigger_time = current_time
                     fist_frames = 0 # Reset
                     cv2.putText(frame, "SENT!", (320, 240), cv2.FONT_HERSHEY_SIMPLEX, 2, (0, 255, 0), 3)
                     cv2.imshow("Gesture Drop - Sender", frame)
