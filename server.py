@@ -53,7 +53,9 @@ def save():
     if not isinstance(data, dict):
         return jsonify({"status": "error", "message": "Invalid JSON"}), 400
 
-    new_text = str(data.get("text", "")).strip()
+    if not isinstance(data.get("text"), str):
+        return jsonify({"status": "error", "message": "Expected text"}), 400
+    new_text = data["text"].strip()
     if len(new_text) > 10000:
         return jsonify({"status": "error", "message": "Text too long"}), 413
     
@@ -62,7 +64,7 @@ def save():
         timestamp = datetime.now().strftime("%H:%M:%S")
         history.insert(0, {"text": text_data, "time": timestamp})
         history = history[:5]  # Keep last 5 items
-        print(f"[✅] Text Saved: {text_data}")
+        app.logger.info("Clipboard updated")
         
     return jsonify({"status": "success"})
 
@@ -138,8 +140,7 @@ if __name__ == '__main__':
     print(f"📷 SCAN QR CODE: Saved to static/qrcode.png")
     print("="*50)
     print("\n[ℹ️] TIPS FOR MOBILE CONNECTION:")
-    print("1. If you see 'Connection Not Private' or 'Dangerous Site':")
-    print("   -> Click 'Advanced' -> 'Proceed to ... (unsafe)'")
+    print("Stop if the browser warns about this connection.")
     print("2. Ensure your phone and PC are connected to the internet.")
     print("="*50 + "\n")
 

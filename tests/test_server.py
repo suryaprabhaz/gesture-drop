@@ -7,6 +7,9 @@ class ServerApiTests(unittest.TestCase):
     def setUp(self):
         self.client = app.test_client()
 
+    def test_reject_non_text(self):
+        self.assertEqual(self.client.post("/save", json={"text": []}).status_code, 400)
+
     def test_save_and_get(self):
         response = self.client.post("/save", json={"text": "production test"})
         self.assertEqual(response.status_code, 200)
