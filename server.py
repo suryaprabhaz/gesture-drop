@@ -1,17 +1,60 @@
 # Author: @suryaprabhaz
-from flask import Flask, request, jsonify, render_template, redirect, url_for
+from flask import Flask, request, jsonify, render_template, redirect, url_for, session, abort
 from werkzeug.utils import secure_filename
 import os
 import qrcode
 import socket
 import time
 import uuid
+import secrets
 from datetime import datetime
 
 app = Flask(__name__)
 UPLOAD_FOLDER = os.path.join('static', 'uploads')
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024
+
+# Credentials and signed sessions expire when this single-process server restarts.
+app.secret_key = secrets.token_bytes(32)
+app.config.update(SESSION_COOKIE_SAMESITE="Strict", SESSION_COOKIE_HTTPONLY=True)
+PAIR_CODE = secrets.token_hex(6)
+
+
+@app.before_request
+def require_pairing():
+    local = request.remote_addr in {"127.0.0.1", "::1"}
+    if request.endpoint == "save":
+        if not local:
+            abort(403)
+        return
+    if request.endpoint == "pair" or session.get("paired"):
+        return
+    if request.endpoint == "static" and request.path.startswith("/static/css/"):
+        return
+    if request.endpoint in {"index", "upload"} and request.method == "GET":
+        return redirect(url_for("pair"))
+    abort(403)
+
+
+@app.after_request
+def private_response(response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+@app.route("/pair", methods=["GET", "POST"])
+def pair():
+    if request.method == "POST":
+        code = request.form.get("code", "").strip().lower()
+        if code.isascii() and secrets.compare_digest(code, PAIR_CODE):
+            session.clear()
+            session["paired"] = True
+            return redirect(url_for("index"))
+        return render_template("pair.html", failed=True), 403
+    return render_template("pair.html", failed=False)
+
 
 # Global State
 text_data = "Welcome to Gesture Drop!"
@@ -102,46 +145,10 @@ if __name__ == '__main__':
     port = 5000
     url = f"http://{ip}:{port}"
 
-    # Try to fetch Ngrok URL automatically or prompt user
-    public_url = ""
-    try:
-        import requests
-        import json
-        print("\n[⏳] Attempting to auto-detect Ngrok URL...")
-        response = requests.get("http://127.0.0.1:4040/api/tunnels", timeout=2)
-        data = json.loads(response.text)
-        public_url = data['tunnels'][0]['public_url']
-        print(f"[✅] Auto-detected URL: {public_url}")
-    except Exception:
-        print("[⚠️] Could not auto-detect Ngrok URL (Tunnel API not reachable)")
-        print("\n" + "!"*60)
-        print("ACTION REQUIRED: Check the 'Gesture Drop Tunnel' window!")
-        print("Copy the forwarding URL (e.g., https://xxxx-xx.ngrok-free.app)")
-        print("!"*60 + "\n")
-        public_url = input("👉 Paste the Ngrok URL here: ").strip()
-
-    if not public_url.startswith("http"):
-        # Add https if missing, though user should paste full url
-        if not public_url:
-             public_url = f"http://{ip}:{port}" # Fallback to local
-        elif "ngrok" in public_url:
-             public_url = "https://" + public_url if not public_url.startswith("http") else public_url
-    
-    # Generate QR Code
-    qr = qrcode.QRCode(box_size=10, border=4)
-    qr.add_data(public_url)
-    qr.make(fit=True)
-    img = qr.make_image(fill_color="black", back_color="white")
-    img.save("static/qrcode.png")
-
-    print("\n" + "="*50)
-    print(f"🚀 GESTURE DROP SERVER RUNNING")
-    print(f"📱 MOBILE URL: {public_url}")
-    print(f"📷 SCAN QR CODE: Saved to static/qrcode.png")
-    print("="*50)
-    print("\n[ℹ️] TIPS FOR MOBILE CONNECTION:")
-    print("Stop if the browser warns about this connection.")
-    print("2. Ensure your phone and PC are connected to the internet.")
-    print("="*50 + "\n")
-
-    app.run(host='0.0.0.0', port=port)
+    print(f"Mobile address: {url}")
+    print(f"Pairing code: {PAIR_CODE}")
+    print("Trusted local Wi-Fi only. Restart the server to revoke all pairings.")
+    qr = qrcode.QRCode(border=2)
+    qr.add_data(url)
+    qr.print_ascii(invert=True)
+    app.run(host="0.0.0.0", port=port, debug=False)

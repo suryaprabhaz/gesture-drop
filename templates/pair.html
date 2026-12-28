@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pair a phone · Gesture Drop</title>
+<style>
+body{margin:0;background:#11132a;color:#f4f4fa;font:16px/1.6 system-ui;min-height:100svh;display:grid;place-items:center}
+main{width:min(86vw,420px)}h1{font-size:2.4rem;letter-spacing:-.04em;line-height:1.12}
+small{color:#89f0dc;font-weight:700;letter-spacing:.1em}p{color:#c3c8e2}
+input,button{display:block;width:100%;box-sizing:border-box;margin:12px 0;padding:16px;border-radius:14px;border:1px solid #60688c;background:#222747;color:white;font:1.15rem monospace;letter-spacing:.14em}
+button{background:#89f0dc;color:#081a18;font:bold 1rem system-ui;letter-spacing:0;cursor:pointer}
+:focus-visible{outline:3px solid white;outline-offset:4px}
+</style>
+<main><small>GESTURE DROP / LOCAL</small>
+<h1>Pair this phone</h1>
+<p>Enter the code in the desktop server window. Restarting the server disconnects all paired devices.</p>
+<form method="post"><label for="code">12-character pairing code</label>
+<input id="code" name="code" autocomplete="one-time-code" spellcheck="false" maxlength="12" pattern="[a-fA-F0-9]{12}" required>
+{% if failed %}<p role="alert">That code did not match. Check the current desktop window.</p>{% endif %}
+<button>Connect to desktop</button></form>
+<p>Use trusted Wi-Fi only. Local HTTP traffic is unencrypted.</p></main></html>

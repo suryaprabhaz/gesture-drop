@@ -1,41 +1,38 @@
 # Gesture Drop
 
-## Receive on a phone
+Send clipboard text from a desktop to a paired phone. The desktop uses OpenCV contour tracking and Flask. The phone can receive manually or use browser hand tracking where camera access is supported.
 
-Tap **Receive latest** to fetch the current clipboard and image even if camera access fails. With camera access, use an open palm for both or thumbs up for the image. The client limits concurrent transfers and times out after ten seconds in browsers with AbortSignal.timeout.
+## Connect
 
-Use a trusted network. Anyone with access to this unauthenticated server can read the five recent entries. Images persist under static/uploads. Run `python -m unittest discover -s tests` and test camera denial before connecting a phone.
+Use Python 3.11 and a trusted private Wi-Fi network. Install the desktop dependencies and start both processes on Windows.
 
-Gesture Drop is a computer-vision and networking experiment that lets you trigger a desktop-to-mobile content transfer using a hand gesture.
-
-## Architecture
-
-`Webcam → gesture detector → trigger/debounce → HTTP API → mobile web client`
-
-The desktop sender detects a closed-fist gesture and sends clipboard text to the local Flask service. A phone connected through the displayed URL can consume the latest content.
-
-## Production-minded improvements
-
-- Input validation and upload size limits
-- Image type validation and collision-resistant filenames
-- Automated API tests
-- Python CI
-- Security guidance for tunnel/network exposure
-- Tunnel binaries excluded from source control
-
-## Run
-
-```bash
-pip install -r requirements.txt
-start.bat
+```powershell
+python -m pip install -r requirements.txt
+.\start.bat
 ```
 
-The startup script expects the `ngrok` command to be available on the machine; the executable itself is intentionally not committed to the repository.
+On other systems run `python server.py` and `python gesture_sender.py` in separate terminals. Clipboard support depends on the desktop environment.
 
-## Security
+1. Scan the address printed in the server terminal or open that address on the phone. Allow port 5000 only on your trusted network.
+2. Enter the 12-character code from the desktop. Restart the server to invalidate paired sessions.
+3. Copy text, calibrate with C, then show a closed fist or press F. The sender reports whether the server accepted the text.
+4. Tap **Receive latest**. Most mobile browsers require HTTPS for camera access. Where available, use an open palm for text and image or thumbs up for the image alone.
 
-Do not expose the Flask receiver to the public internet without authentication and transport security. Treat received content as untrusted.
+## Transfer limits
 
-## Author
+| Path | Behavior |
+| --- | --- |
+| POST /save | Loopback sender only, at most 10,000 characters |
+| GET /get | Current text and image name for paired clients |
+| GET /history | Five recent distinct updates in process memory |
+| /upload | Paired image upload form with a 5 MiB request limit and filename extension checks |
 
-[@suryaprabhaz](https://github.com/suryaprabhaz)
+Local HTTP is unencrypted. Pairing controls access but cannot protect network traffic. Never expose this development server through a public tunnel or proxy. Do not send passwords. Images persist in static/uploads, including after a restart. Delete old images when no longer needed.
+
+## Testing and troubleshooting
+
+Run `python -m unittest discover -s tests -v`. Check invalid pairing, manual receive with the camera denied and a server restart. Refresh the phone page and pair again after restarting. Run one server process because state is held in memory. Browser gesture tracking needs external TensorFlow scripts. Mobile transfer logic lives in static/js/mobile.js.
+
+## Credits
+
+Created by [Surya Prabhas](https://github.com/suryaprabhaz). See [LICENSE](LICENSE) and [security guidance](SECURITY.md).
